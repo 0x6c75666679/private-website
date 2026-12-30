@@ -1,0 +1,11 @@
+# Use this override for a named Cloudflare tunnel on your own domain.
+#
+# 1. Create a tunnel in the Cloudflare dashboard and copy its token.
+# 2. Add the tunnel's public hostname: point it to http://web:80.
+# 3. Put the token in .env as CLOUDFLARE_TUNNEL_TOKEN=...
+# 4. Start the stack:
+#    docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up --build -d
+
+services:
+  tunnel:
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}

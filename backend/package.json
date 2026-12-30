@@ -1,0 +1,27 @@
+{
+  "name": "reject-portfolio-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend API for the Gaurav Paudel portfolio website.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "messages": "node src/messages.js",
+    "build:web": "npm --prefix ../frontend run build",
+    "cf:dev": "wrangler dev",
+    "cf:migrate": "wrangler d1 migrations apply portfolio-messages --remote",
+    "cf:migrate:local": "wrangler d1 migrations apply portfolio-messages --local",
+    "cf:deploy": "npm run build:web && wrangler deploy"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

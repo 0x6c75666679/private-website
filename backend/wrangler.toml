@@ -1,0 +1,21 @@
+name = "reject-portfolio"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+routes = [
+  { pattern = "gauravpaudel22.com.np", custom_domain = true },
+  { pattern = "www.gauravpaudel22.com.np", custom_domain = true },
+]
+
+[assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "portfolio-messages"
+database_id = "ac7b5521-2d74-4914-b008-2f09467d22bb"
+migrations_dir = "migrations"
