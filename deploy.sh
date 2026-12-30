@@ -3,42 +3,66 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-PORT="$(grep -E '^PORT=' .env 2>/dev/null | cut -d= -f2 || true)"
+set -a
+[ -f .env ] && . ./.env
+set +a
+
 PORT="${PORT:-8080}"
+PROD_DOMAIN="${DOMAIN:-gauravpaudel22.com.np}"
 
 wait_health() {
+  local url="$1"
   for _ in $(seq 1 60); do
-    if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+    if curl -fsS --max-time 2 "$url" >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
   done
-  echo "Test stack not healthy. Recent logs:" >&2
-  docker compose logs --tail=40 >&2
+  echo "Health check failed: $url" >&2
   return 1
 }
 
 case "${1:-}" in
   test)
     systemctl --user restart portfolio-test.service
-    wait_health
+    wait_health "http://127.0.0.1:${PORT}/api/health"
     docker compose ps
-    echo "Test site: https://test.gauravpaudel22.com.np (local: http://localhost:${PORT})"
+    echo "Test site: https://test.${PROD_DOMAIN} (local: http://localhost:${PORT})"
+    echo "Edits auto-rebuild via the running service; no need to rerun this."
     ;;
   prod)
+    message="${2:-deploy $(date -u '+%Y-%m-%d %H:%M UTC')}"
+
+    echo "==> tests"
+    npm test --prefix backend
+    npm test --prefix frontend
+    npm run typecheck --prefix frontend
+
+    echo "==> commit and push"
+    git add -A
+    git diff --cached --quiet || git commit -qm "$message"
     git push origin main
-    echo "Pushed to main. CI/CD runs tests, D1 migrations, Worker deploy and smoke test:"
-    echo "https://github.com/0x6c75666679/private-website/actions"
+
+    echo "==> deploy Worker"
+    (
+      cd backend
+      CI=true npm run cf:migrate
+      npm run cf:deploy
+    )
+
+    echo "==> smoke test"
+    wait_health "https://${PROD_DOMAIN}/api/health"
+    echo "Live: https://${PROD_DOMAIN}"
     ;;
   status)
-    systemctl --user status --no-pager portfolio-test.service | head -15
+    systemctl --user status --no-pager portfolio-test.service | head -12
     docker compose ps
     ;;
   logs)
-    docker compose logs -f --tail=100 "${@:2}"
+    journalctl --user -u portfolio-test.service -n 100 --no-pager
     ;;
   *)
-    echo "Usage: ./deploy.sh {test|prod|status|logs}" >&2
+    echo "Usage: ./deploy.sh {test|prod [commit message]|status|logs}" >&2
     exit 1
     ;;
 esac
